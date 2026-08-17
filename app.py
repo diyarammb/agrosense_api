@@ -10,17 +10,29 @@ import os
 from openai import OpenAI
 import base64
 import json
+from urllib.parse import unquote, urlparse
 from dotenv import load_dotenv
-load_dotenv()   
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'))
 
 app = Flask(__name__)
 CORS(app)
 bcrypt = Bcrypt(app)
-app.config['MYSQL_HOST'] = os.environ.get('MYSQL_HOST', '127.0.0.1')
-app.config['MYSQL_PORT'] = int(os.environ.get('MYSQL_PORT', '3306'))
-app.config['MYSQL_USER'] = os.environ.get('MYSQL_USER', '')
-app.config['MYSQL_PASSWORD'] = os.environ.get('MYSQL_PASSWORD', '')
-app.config['MYSQL_DB'] = os.environ.get('MYSQL_DB', '')
+database_url = os.environ.get('DATABASE_URL')
+if database_url:
+    parsed_database_url = urlparse(database_url)
+    if parsed_database_url.scheme not in ('mysql', 'mysql+mysqldb'):
+        raise ValueError('DATABASE_URL must use the mysql:// scheme')
+    app.config['MYSQL_HOST'] = parsed_database_url.hostname
+    app.config['MYSQL_PORT'] = parsed_database_url.port or 3306
+    app.config['MYSQL_USER'] = unquote(parsed_database_url.username or '')
+    app.config['MYSQL_PASSWORD'] = unquote(parsed_database_url.password or '')
+    app.config['MYSQL_DB'] = unquote(parsed_database_url.path.lstrip('/'))
+else:
+    app.config['MYSQL_HOST'] = os.environ.get('MYSQL_HOST', '127.0.0.1')
+    app.config['MYSQL_PORT'] = int(os.environ.get('MYSQL_PORT', '3306'))
+    app.config['MYSQL_USER'] = os.environ.get('MYSQL_USER', '')
+    app.config['MYSQL_PASSWORD'] = os.environ.get('MYSQL_PASSWORD', '')
+    app.config['MYSQL_DB'] = os.environ.get('MYSQL_DB', '')
 app.config['MYSQL_CONNECT_TIMEOUT'] = int(os.environ.get('MYSQL_CONNECT_TIMEOUT', '10'))
 app.config["JWT_SECRET_KEY"] = os.environ.get('JWT_SECRET_KEY', 'change-me-in-production')
 jwt = JWTManager(app)
